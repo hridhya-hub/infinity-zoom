@@ -1,0 +1,2627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AERIS Sky Homes — Endless Architectural Dive</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg-deep: #0d1420;
+      --ink-dark: #121418;
+      --muted-1: #9aa1ad;
+      --muted-2: #6b7280;
+      --muted-3: #8b93a1;
+      --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-headline: cubic-bezier(0.77, 0, 0.18, 1);
+      --bottom-inset: clamp(26px, 5.4vh, 56px);
+      --side-inset: 4.2vw;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-deep);
+      color: #ffffff;
+      font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    /* Full-viewport WebGL 2 canvas behind everything */
+    #gl-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 0;
+      cursor: grab;
+      background-color: var(--bg-deep);
+    }
+
+    #gl-canvas.is-dragging {
+      cursor: grabbing;
+    }
+
+    /* Soft atmospheric legibility vignettes */
+    .shade-top,
+    .shade-bottom {
+      position: fixed;
+      left: 0;
+      right: 0;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .shade-top {
+      top: 0;
+      height: 24%;
+      background: linear-gradient(to bottom, rgba(8, 14, 26, 0.42) 0%, rgba(8, 14, 26, 0) 100%);
+    }
+
+    .shade-bottom {
+      bottom: 0;
+      height: 44%;
+      background: linear-gradient(to top, rgba(6, 10, 20, 0.6) 0%, rgba(6, 10, 20, 0) 100%);
+    }
+
+    /* UI Layer */
+    .ui-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* Staggered entrance transitions after loader */
+    .reveal {
+      opacity: 0;
+      transform: translateY(16px);
+      transition:
+        opacity 0.95s var(--ease-out-expo),
+        transform 0.95s var(--ease-out-expo);
+    }
+
+    body.is-ready .reveal {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    body.is-ready .reveal-d1 { transition-delay: 0.15s; }
+    body.is-ready .reveal-d2 { transition-delay: 0.28s; }
+    body.is-ready .reveal-d3 { transition-delay: 0.42s; }
+    body.is-ready .reveal-d4 { transition-delay: 0.56s; }
+
+    /* Top Navigation & Wordmark */
+    .top-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 30px 6.5vw 0;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      z-index: 4;
+    }
+
+    .nav-group {
+      display: flex;
+      align-items: center;
+      gap: clamp(18px, 3vw, 52px);
+      pointer-events: auto;
+    }
+
+    .nav-left {
+      justify-self: start;
+    }
+
+    .nav-right {
+      justify-self: end;
+    }
+
+    .nav-link {
+      position: relative;
+      background: none;
+      border: none;
+      color: #ffffff;
+      font-family: 'Poppins', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      padding: 6px 0;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    /* 1px white underline growing from left in 0.5s and leaving to right */
+    .nav-link::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      bottom: 2px;
+      width: 100%;
+      height: 1px;
+      background-color: #ffffff;
+      transform: scaleX(0);
+      transform-origin: right center;
+      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .nav-link:hover::after,
+    .nav-link:focus-visible::after {
+      transform: scaleX(1);
+      transform-origin: left center;
+    }
+
+    .wordmark {
+      justify-self: center;
+      text-align: center;
+      pointer-events: auto;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .wordmark-main {
+      font-family: 'Marcellus', Georgia, serif;
+      font-weight: 400;
+      font-size: clamp(30px, 3.1vw, 46px);
+      line-height: 1;
+      letter-spacing: 0.2em;
+      padding-left: 0.2em; /* optical balance for trailing letter-spacing */
+      color: #ffffff;
+    }
+
+    .wordmark-sub {
+      margin-top: 6px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1;
+      letter-spacing: 0.42em;
+      padding-left: 0.42em;
+      color: rgba(255, 255, 255, 0.92);
+    }
+
+    /* Bottom Left: Chapter Label & Two-Line Headline */
+    .hero-copy {
+      position: fixed;
+      left: var(--side-inset);
+      bottom: var(--bottom-inset);
+      z-index: 3;
+      max-width: 54vw;
+      pointer-events: none;
+    }
+
+    .chapter-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      transition: opacity 0.55s ease;
+    }
+
+    .chapter-row.is-fading {
+      opacity: 0;
+    }
+
+    .chapter-hairline {
+      width: 28px;
+      height: 1px;
+      background-color: rgba(255, 255, 255, 0.78);
+      flex-shrink: 0;
+    }
+
+    .chapter-label {
+      font-family: 'Poppins', sans-serif;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.28em;
+      color: rgba(255, 255, 255, 0.95);
+      white-space: nowrap;
+    }
+
+    .headline {
+      margin-top: 14px;
+      font-family: 'Poppins', sans-serif;
+      font-weight: 700;
+      font-size: clamp(44px, 6.1vw, 104px);
+      line-height: 0.98;
+      letter-spacing: -0.035em;
+      color: #ffffff;
+      text-shadow: 0 2px 30px rgba(0, 0, 0, 0.22);
+    }
+
+    .headline-line-wrap {
+      display: block;
+      overflow: hidden;
+      padding-bottom: 0.06em;
+      margin-bottom: -0.06em;
+    }
+
+    .headline-line {
+      display: block;
+      transform: translateY(0%);
+      transition: transform 0.8s var(--ease-headline);
+      will-change: transform;
+    }
+
+    .headline-line.line-2 {
+      transition-delay: 60ms;
+    }
+
+    /* Slide up out of clipped row */
+    .headline.is-exiting .headline-line {
+      transform: translateY(-108%);
+    }
+
+    /* Instantly reposition below clipped row before entering */
+    .headline.is-preparing .headline-line {
+      transition: none !important;
+      transform: translateY(108%);
+    }
+
+    /* Bottom Right: Two White Cards */
+    .cards-dock {
+      position: fixed;
+      right: var(--side-inset);
+      bottom: var(--bottom-inset);
+      z-index: 4;
+      display: flex;
+      align-items: stretch;
+      gap: 16px;
+      pointer-events: auto;
+    }
+
+    .info-card {
+      background: #ffffff;
+      color: var(--ink-dark);
+      border-radius: 20px;
+      box-shadow: 0 20px 50px -18px rgba(0, 0, 0, 0.45);
+      transition: transform 0.4s var(--ease-out-expo), box-shadow 0.4s var(--ease-out-expo);
+    }
+
+    .info-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 26px 56px -16px rgba(0, 0, 0, 0.55);
+    }
+
+    /* Card 1: Next Picture */
+    .card-next {
+      min-width: 270px;
+      padding: 12px 16px 12px 12px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      position: relative;
+      text-align: left;
+      border: none;
+      font-family: inherit;
+    }
+
+    .card-thumb-wrap {
+      width: 96px;
+      height: 74px;
+      border-radius: 13px;
+      overflow: hidden;
+      flex-shrink: 0;
+      background-color: #161e2e;
+      position: relative;
+    }
+
+    .card-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: opacity 0.28s ease, transform 0.6s var(--ease-out-expo);
+    }
+
+    .card-next:hover .card-thumb {
+      transform: scale(1.04);
+    }
+
+    .card-next-body {
+      flex: 1;
+      min-width: 0;
+      padding-right: 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .card-next-kicker {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.22em;
+      color: var(--muted-1);
+      text-transform: uppercase;
+      line-height: 1.2;
+      margin-bottom: 4px;
+    }
+
+    .card-next-text-swap {
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    .card-next-text-swap.is-swapping {
+      opacity: 0;
+      transform: translateY(3px);
+    }
+
+    .card-next-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink-dark);
+      line-height: 1.25;
+    }
+
+    .card-next-sub {
+      margin-top: 2px;
+      font-size: 11px;
+      font-weight: 400;
+      color: var(--muted-2);
+      line-height: 1.3;
+    }
+
+    .card-arrow-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background-color: var(--ink-dark);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.35s var(--ease-out-expo);
+    }
+
+    .card-next:hover .card-arrow-btn {
+      transform: translateX(3px);
+    }
+
+    /* Card 2: Elevation / Height */
+    .card-height {
+      padding: 16px 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 142px;
+      cursor: default;
+    }
+
+    .height-readout {
+      display: flex;
+      align-items: baseline;
+      gap: 3px;
+      line-height: 1;
+      color: var(--ink-dark);
+    }
+
+    .height-value {
+      font-size: 34px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+
+    .height-unit {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--ink-dark);
+    }
+
+    .height-caption {
+      margin-top: 6px;
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--muted-3);
+      white-space: nowrap;
+    }
+
+    /* Right Edge Height Ruler */
+    .height-ruler {
+      position: fixed;
+      right: 2.1vw;
+      bottom: 18vh;
+      height: 46vh;
+      z-index: 3;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+    }
+
+    .ruler-track {
+      position: relative;
+      width: 1px;
+      height: 100%;
+      background-color: rgba(255, 255, 255, 0.55);
+    }
+
+    .ruler-tick {
+      position: absolute;
+      right: 0;
+      height: 1px;
+      background-color: rgba(255, 255, 255, 0.55);
+      transform: translateY(50%);
+    }
+
+    .ruler-tick.minor {
+      width: 6px;
+    }
+
+    .ruler-tick.major {
+      width: 12px;
+      background-color: rgba(255, 255, 255, 0.85);
+    }
+
+    .ruler-label {
+      position: absolute;
+      right: 18px;
+      transform: translateY(50%);
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      color: rgba(255, 255, 255, 0.82);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ruler-dot {
+      position: absolute;
+      left: 50%;
+      width: 11px;
+      height: 11px;
+      border-radius: 999px;
+      background-color: #ffffff;
+      transform: translate(-50%, 50%);
+      box-shadow:
+        0 0 12px 3px rgba(255, 214, 150, 0.85),
+        0 0 24px 6px rgba(255, 190, 110, 0.45);
+      will-change: bottom;
+    }
+
+    /* Scroll Hint Bottom Center */
+    .scroll-hint {
+      position: fixed;
+      left: 50%;
+      bottom: var(--bottom-inset);
+      transform: translateX(-50%);
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+      transition: opacity 0.7s ease, transform 0.7s ease;
+    }
+
+    .scroll-hint.is-dismissed {
+      opacity: 0 !important;
+      transform: translate(-50%, 8px) !important;
+    }
+
+    .mouse-icon {
+      width: 20px;
+      height: 32px;
+      border: 1.5px solid rgba(255, 255, 255, 0.82);
+      border-radius: 12px;
+      position: relative;
+      display: flex;
+      justify-content: center;
+    }
+
+    .mouse-dot {
+      width: 3px;
+      height: 5px;
+      border-radius: 999px;
+      background-color: #ffffff;
+      margin-top: 6px;
+      animation: mouseWheelDrop 1.6s cubic-bezier(0.25, 0.1, 0.25, 1) infinite;
+    }
+
+    @keyframes mouseWheelDrop {
+      0% {
+        opacity: 0;
+        transform: translateY(0);
+      }
+      25% {
+        opacity: 1;
+      }
+      80% {
+        opacity: 0;
+        transform: translateY(11px);
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(11px);
+      }
+    }
+
+    .scroll-hint-text {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.3em;
+      padding-left: 0.3em;
+      color: rgba(255, 255, 255, 0.9);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    /* Full-Screen Loader */
+    .loader {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background-color: var(--bg-deep);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 22px;
+      opacity: 1;
+      transition: opacity 1s ease;
+    }
+
+    .loader.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .loader-brand {
+      font-family: 'Marcellus', Georgia, serif;
+      font-size: 40px;
+      font-weight: 400;
+      letter-spacing: 0.22em;
+      padding-left: 0.22em;
+      color: #ffffff;
+    }
+
+    .loader-bar-track {
+      width: 160px;
+      height: 1px;
+      background-color: rgba(255, 255, 255, 0.18);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .loader-bar-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 100%;
+      background-color: #ffffff;
+      transform: scaleX(0);
+      transform-origin: left center;
+      transition: transform 0.2s ease-out;
+    }
+
+    /* Subtle Architectural Drawer/Modal for Top Nav Links */
+    .nav-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(8, 14, 26, 0.55);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+
+    .nav-modal-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .nav-modal-card {
+      width: 100%;
+      max-width: 520px;
+      background: rgba(15, 23, 38, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 22px;
+      padding: 34px 36px;
+      color: #ffffff;
+      box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55);
+      transform: translateY(14px);
+      transition: transform 0.45s var(--ease-out-expo);
+      position: relative;
+    }
+
+    .nav-modal-backdrop.is-open .nav-modal-card {
+      transform: translateY(0);
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 22px;
+      right: 22px;
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: transparent;
+      color: #ffffff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      transition: background 0.25s ease;
+    }
+
+    .modal-close:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .modal-kicker {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.6);
+      margin-bottom: 10px;
+    }
+
+    .modal-title {
+      font-family: 'Marcellus', serif;
+      font-size: 28px;
+      font-weight: 400;
+      letter-spacing: 0.04em;
+      margin-bottom: 14px;
+    }
+
+    .modal-body {
+      font-size: 13.5px;
+      line-height: 1.7;
+      color: rgba(255, 255, 255, 0.8);
+      margin-bottom: 22px;
+    }
+
+    .modal-chapters {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .chapter-jump-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 12px 14px;
+      color: #ffffff;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.25s ease, border-color 0.25s ease;
+    }
+
+    .chapter-jump-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+
+    .chapter-jump-btn span {
+      display: block;
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.6);
+      margin-bottom: 3px;
+    }
+
+    .chapter-jump-btn strong {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* Reduced motion accessibility */
+    @media (prefers-reduced-motion: reduce) {
+      .mouse-dot {
+        animation: none;
+      }
+      .reveal, .headline-line, .chapter-row, .info-card, .loader {
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 979px) {
+      .scroll-hint {
+        display: none !important;
+      }
+    }
+
+    @media (max-width: 759px) {
+      .nav-group,
+      .height-ruler {
+        display: none !important;
+      }
+
+      .top-bar {
+        display: flex;
+        justify-content: center;
+        padding: 24px 20px 0;
+      }
+
+      .hero-copy {
+        left: 20px;
+        right: 20px;
+        max-width: none;
+        bottom: 150px;
+      }
+
+      .headline {
+        font-size: 12vw;
+        margin-top: 10px;
+      }
+
+      .cards-dock {
+        left: 20px;
+        right: 20px;
+        bottom: 20px;
+        gap: 10px;
+      }
+
+      .card-next {
+        min-width: 0;
+        flex: 1 1 auto;
+        padding: 10px 12px 10px 10px;
+        gap: 10px;
+        border-radius: 16px;
+      }
+
+      .card-thumb-wrap {
+        width: 64px;
+        height: 52px;
+        border-radius: 10px;
+      }
+
+      .card-next-body {
+        padding-right: 0;
+      }
+
+      .card-next-title,
+      .card-next-sub {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .card-arrow-btn {
+        display: none;
+      }
+
+      .card-height {
+        min-width: 106px;
+        flex: 0 0 auto;
+        padding: 10px 14px;
+        border-radius: 16px;
+      }
+
+      .height-value {
+        font-size: 26px;
+      }
+
+      .height-caption {
+        font-size: 11px;
+        margin-top: 4px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Full-viewport WebGL 2 single-pass zoom canvas -->
+  <canvas id="gl-canvas" aria-label="AERIS Sky Homes interactive architectural dive"></canvas>
+
+  <!-- Atmospheric legibility shades -->
+  <div class="shade-top" aria-hidden="true"></div>
+  <div class="shade-bottom" aria-hidden="true"></div>
+
+  <!-- Quiet interface overlay -->
+  <div class="ui-layer">
+    <!-- Top Bar -->
+    <header class="top-bar reveal reveal-d1">
+      <nav class="nav-group nav-left" aria-label="Primary Left">
+        <button type="button" class="nav-link" data-modal="find">Find Your Sky</button>
+        <button type="button" class="nav-link" data-modal="contact">Get in Touch</button>
+      </nav>
+
+      <div class="wordmark" id="wordmark-reset" title="Return to The Crown">
+        <div class="wordmark-main">AERIS</div>
+        <div class="wordmark-sub">SKY HOMES</div>
+      </div>
+
+      <nav class="nav-group nav-right" aria-label="Primary Right">
+        <button type="button" class="nav-link" data-modal="residences">Global Residences</button>
+        <button type="button" class="nav-link" data-modal="projects">View Projects</button>
+      </nav>
+    </header>
+
+    <!-- Bottom Left Chapter & Two-Line Headline -->
+    <section class="hero-copy reveal reveal-d2" aria-live="polite">
+      <div class="chapter-row" id="chapter-row">
+        <span class="chapter-hairline" aria-hidden="true"></span>
+        <span class="chapter-label" id="chapter-label">01 · The Tower</span>
+      </div>
+      <h1 class="headline" id="headline">
+        <span class="headline-line-wrap"><span class="headline-line line-1" id="headline-line-1">Fall Into</span></span>
+        <span class="headline-line-wrap"><span class="headline-line line-2" id="headline-line-2">the Sky</span></span>
+      </h1>
+    </section>
+
+    <!-- Bottom Center Scroll Hint -->
+    <div class="scroll-hint reveal reveal-d3" id="scroll-hint" aria-hidden="true">
+      <div class="mouse-icon">
+        <span class="mouse-dot"></span>
+      </div>
+      <span class="scroll-hint-text">SCROLL TO DIVE IN</span>
+    </div>
+
+    <!-- Bottom Right Two White Cards -->
+    <div class="cards-dock reveal reveal-d3">
+      <button type="button" class="info-card card-next" id="card-next" aria-label="Advance to next space">
+        <div class="card-thumb-wrap">
+          <img class="card-thumb" id="next-thumb" src="" alt="" />
+        </div>
+        <div class="card-next-body">
+          <div class="card-next-kicker">NEXT</div>
+          <div class="card-next-text-swap" id="next-text-swap">
+            <div class="card-next-title" id="next-title">Infinity Pool</div>
+            <div class="card-next-sub" id="next-sub">Heated, 25 m, level 52</div>
+          </div>
+        </div>
+        <span class="card-arrow-btn" aria-hidden="true">
+          <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+            <path d="M2.5 6H9.5M9.5 6L6.25 2.75M9.5 6L6.25 9.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+      </button>
+
+      <div class="info-card card-height" aria-label="Current elevation above sea level">
+        <div class="height-readout">
+          <span class="height-value" id="height-value">232</span>
+          <span class="height-unit">m</span>
+        </div>
+        <div class="height-caption">above sea level</div>
+      </div>
+    </div>
+
+    <!-- Right Edge Height Ruler -->
+    <aside class="height-ruler reveal reveal-d4" aria-hidden="true">
+      <div class="ruler-track" id="ruler-track">
+        <div class="ruler-dot" id="ruler-dot"></div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Quiet Navigation Modal -->
+  <div class="nav-modal-backdrop" id="nav-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="nav-modal-card">
+      <button type="button" class="modal-close" id="modal-close" aria-label="Close dialog">&times;</button>
+      <div class="modal-kicker" id="modal-kicker">AERIS SKY HOMES</div>
+      <h2 class="modal-title" id="modal-title">Find Your Sky</h2>
+      <p class="modal-body" id="modal-body">
+        Explore the continuous architectural sequence from the 52nd-floor sky penthouse across the vineyard valley to the private coastal water pavilion.
+      </p>
+      <div class="modal-chapters" id="modal-chapters">
+        <button type="button" class="chapter-jump-btn" data-jump="4.1">
+          <span>01 · The Tower</span>
+          <strong>Rooftop &amp; Penthouse</strong>
+        </button>
+        <button type="button" class="chapter-jump-btn" data-jump="17.2">
+          <span>02 · The Hills</span>
+          <strong>Valley &amp; Estate</strong>
+        </button>
+        <button type="button" class="chapter-jump-btn" data-jump="21.2">
+          <span>03 · The Villa</span>
+          <strong>Courtyard &amp; Salon</strong>
+        </button>
+        <button type="button" class="chapter-jump-btn" data-jump="28.2">
+          <span>04 · The Shore</span>
+          <strong>Terraces &amp; Sea Pavilion</strong>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Initial Loader -->
+  <div class="loader" id="loader" role="status" aria-label="Loading AERIS Sky Homes">
+    <div class="loader-brand">AERIS</div>
+    <div class="loader-bar-track">
+      <div class="loader-bar-fill" id="loader-bar-fill"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =========================================================================
+         1. PICTURE RING DATA (33 PHOTOGRAPHS, EXACT URLS & METADATA)
+         ========================================================================= */
+      const PICTURES = [
+        {
+          id: 1,
+          title: 'Open Water',
+          sub: 'The city on the horizon',
+          height: 3,
+          chapter: 0,
+          water: { top: 0.59, halfWidth: 1.0, widen: 0.0 },
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103446_39e5a1bc-2fa3-48d5-aca2-a97e1a815f3c.c4e94cc146d2bd7587499732b90e3a48c6e6bf4eda81f4b94c1fbc11d1091133.png&w=4096&q=74'
+        },
+        {
+          id: 2,
+          title: 'The Bay',
+          sub: 'Skyline at golden hour',
+          height: 14,
+          chapter: 0,
+          water: { top: 0.675, halfWidth: 1.0, widen: 0.0 },
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103440_b28d0ac0-0910-4f65-b668-d4bead225635.ae3366e27f4bd0f5691e803b2db940b2de607c9ef66debcc00a132d3439c68eb.png&w=4096&q=74'
+        },
+        {
+          id: 3,
+          title: 'The Waterfront',
+          sub: 'Riverside promenade',
+          height: 46,
+          chapter: 0,
+          water: { top: 0.835, halfWidth: 1.0, widen: 0.0 },
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103431_99a9afa1-01cb-4840-aad7-826a42cbdca4.8d2575e36404ef67ab4c740df8fab43a4ab592e17fa60c5f0c61754a92151584.png&w=4096&q=74'
+        },
+        {
+          id: 4,
+          title: 'AERIS Tower',
+          sub: '52 floors of sky homes',
+          height: 150,
+          chapter: 0,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103423_26f27d31-ec6d-43d8-9693-74718fc3dc21.c0e8028a5e1a7932c7d5716afd6e325b214bf37e613ee9d7f902fdcbb1804e27.png&w=4096&q=74'
+        },
+        {
+          id: 5,
+          title: 'The Crown',
+          sub: 'Rooftop terrace, level 52',
+          height: 234,
+          chapter: 0,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103415_609887b7-dde0-4583-a14b-ba58b7be63c7.449711641320bf42bdb79b0f42f47568b22911a3dcf154028de8af86e34eb3ae.png&w=4096&q=74'
+        },
+        {
+          id: 6,
+          title: 'Infinity Pool',
+          sub: 'Heated, 25 m, level 52',
+          height: 212,
+          chapter: 0,
+          water: { top: 0.735, halfWidth: 0.24, widen: 1.05 },
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103409_1673393f-ca7b-43a8-9cc5-d94b67b36524.f72ce73207e157336b216f5620f437129ee5502d0bc4f8f82c28ac20f49ba471.png&w=4096&q=74'
+        },
+        {
+          id: 7,
+          title: 'Pool Pavilion',
+          sub: 'Sliding glass front',
+          height: 212,
+          chapter: 0,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_102504_9eb4d1f7-b5ce-4c86-b953-9b9d9f4c1b26.0bdd8a1a3b8a34791211c38c9187ba9813ba6709dd31009cb92053db315871e8.png&w=4096&q=74'
+        },
+        {
+          id: 8,
+          title: 'Sky Lounge',
+          sub: 'Double-aspect living',
+          height: 212,
+          chapter: 0,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103401_c60a4fd1-b56c-4e70-b4ec-8f8d10eb5e78.6ba8af55c6b59d1142294bddb1b26efc7ab3b08b08db4339f8a65038553bf88e.png&w=4096&q=74'
+        },
+        {
+          id: 9,
+          title: 'Travertine Portal',
+          sub: 'Lounge to dining',
+          height: 212,
+          chapter: 0,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103353_3d928954-7c51-4e5b-b69c-53a088732844.9291bd559803c3f14e9454d749180306ef620f1a8ecdb260d2c3c201a1647d3f.png&w=4096&q=74'
+        },
+        {
+          id: 10,
+          title: 'Dining Room',
+          sub: 'A table for twelve',
+          height: 212,
+          chapter: 0,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103346_2f9425fe-8f9f-4fcc-92c8-ff52e32a0fc5.b2d601c7813d50e33abe2983722ed2d3db7855a5495cd29c62c7b30975826580.png&w=4096&q=74'
+        },
+        {
+          id: 11,
+          title: 'Bronze Doors',
+          sub: 'Dining to gallery',
+          height: 212,
+          chapter: 0,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103341_d3c9bbae-afb7-4858-9d45-0d2966f5a494.77e889da7fa02ef020ce490799f7c168d77b41a7539742dfbf83355dbeee3329.png&w=4096&q=74'
+        },
+        {
+          id: 12,
+          title: 'The Gallery',
+          sub: 'Art corridor',
+          height: 212,
+          chapter: 0,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103334_00750ec4-99ed-4b5e-a538-550060a67502.041b258acf4a373dfbe53c5ac44a654dcd80383d29c7939abf345519b40901ad.png&w=4096&q=74'
+        },
+        {
+          id: 13,
+          title: 'Library Door',
+          sub: 'Bronze-edged stone',
+          height: 212,
+          chapter: 0,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103328_5a5f7ff9-f244-4e6d-9875-728ec5388c05.0cb20612a8c336cb197200088b1c3589f7fb6b522fa6355201a35a5516983d1f.png&w=4096&q=74'
+        },
+        {
+          id: 14,
+          title: 'The Library',
+          sub: 'Walnut shelving',
+          height: 212,
+          chapter: 0,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103321_c14b5a5c-82b6-48a0-89d6-7f84708e7e04.aa8d0acc27b9dae373c13c542bed30a5aaaa5b69332244d10208d0fc60c47c49.png&w=4096&q=74'
+        },
+        {
+          id: 15,
+          title: 'Suite Door',
+          sub: 'Library to suite',
+          height: 212,
+          chapter: 0,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103315_e3640c3e-4a2e-4e6f-8254-16efdc1ff463.8716d8af271b7f31ae7de1345b2a7df5c90defc08410746e44b3bab85ce1bab1.png&w=4096&q=74'
+        },
+        {
+          id: 16,
+          title: 'Primary Suite',
+          sub: 'West-facing bedroom',
+          height: 212,
+          chapter: 0,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103307_a41621af-980c-4180-9232-e2fd9e3119e0.ed3c1bda28948abd99586c0602520bb8ad8cb91ae00aa2bba1f0ee631ba086dd.png&w=4096&q=74'
+        },
+        {
+          id: 17,
+          title: 'The Balcony',
+          sub: 'Open to the valley',
+          height: 212,
+          chapter: 0,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103302_3256e3b1-c800-4a6c-95ad-eacaedc5b44b.6156a6d7066f14ce859f11559ab80dda1ee8d3b7ddbda19f96d7a60076e9e765.png&w=4096&q=74'
+        },
+        {
+          id: 18,
+          title: 'The Valley',
+          sub: 'Hills beyond the river',
+          height: 204,
+          chapter: 1,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103255_4a21f703-5572-4505-aaba-5ab6333c00d9.27ef53e9b4199e349b17d9325b049ee646599e1fd6fa536185a6e09107a7c32a.png&w=4096&q=74'
+        },
+        {
+          id: 19,
+          title: 'The Hills',
+          sub: 'Vineyards and cypress',
+          height: 168,
+          chapter: 1,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103249_5386266d-8f7e-4c97-94fc-b062cefcfa59.8faffc69f496e4debdd710671edc619532e9d0ffcf0af30af5cb6d4527b1ad4f.png&w=4096&q=74'
+        },
+        {
+          id: 20,
+          title: 'Hilltop Estate',
+          sub: 'Cypress-lined drive',
+          height: 96,
+          chapter: 1,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103243_ad090375-a654-4851-83b4-b26b90eb27a9.c20bc1fa80f64f1ad336ecccdf5310128a82e4bb437c0e94f17d511bcc4e274f.png&w=4096&q=74'
+        },
+        {
+          id: 21,
+          title: 'Villa Aeris',
+          sub: 'Stone, oak and olive',
+          height: 44,
+          chapter: 1,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103236_99475e3a-d4ab-47ca-9945-f4b21aafe62e.065f0039bffc1ab74730bf462418842af5a34e2fbae61f527a125293107a4569.png&w=4096&q=74'
+        },
+        {
+          id: 22,
+          title: 'Front Door',
+          sub: 'Oak, three metres tall',
+          height: 42,
+          chapter: 2,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103223_6002d5b4-d51c-450c-87c1-44d5090bc5d4.9bc66429a612d621eb0c41221100b8027d8db0231bfbf6056d632f6ca8e9207c.png&w=4096&q=74'
+        },
+        {
+          id: 23,
+          title: 'Entrance Hall',
+          sub: 'Limestone and iron',
+          height: 42,
+          chapter: 2,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103216_3b404b5b-581b-417d-a05a-26545aa2f8bb.563cae22dc1bdb146848414e5136f84b815a9878b2091c7c6bc916b8740cb5e0.png&w=4096&q=74'
+        },
+        {
+          id: 24,
+          title: 'Courtyard Door',
+          sub: 'Hall to courtyard',
+          height: 42,
+          chapter: 2,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103209_4170fd84-8e5c-47c9-b789-1f2d154d103a.f2e0f08b4230f4dbc7b8fc250295c9d88495baaddfd53a725369554cf5bc02b4.png&w=4096&q=74'
+        },
+        {
+          id: 25,
+          title: 'The Courtyard',
+          sub: 'Reflecting pool',
+          height: 42,
+          chapter: 2,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103203_50a076f1-d8f7-40e4-ab36-0eb82f5fdbc9.116cbbde90a17ede5704100456896343237b0cda7696310feb04d9e04f9975c5.png&w=4096&q=74'
+        },
+        {
+          id: 26,
+          title: 'The Loggia',
+          sub: 'Jasmine and lantern light',
+          height: 42,
+          chapter: 2,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103155_bc51a92b-9f5f-4af0-9fc6-84abfc30e1ca.24a7e1cea248c88bd56419b7619ce1db324349720799128b47a9a1898e0b1fa9.png&w=4096&q=74'
+        },
+        {
+          id: 27,
+          title: 'Garden Salon',
+          sub: 'Vaulted plaster ceiling',
+          height: 42,
+          chapter: 2,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103149_9c415bc5-709e-42e1-9ad3-5266a1a14cc6.cec9755c9e7b73f9212092dbbc0716c591380b7ea6d1a1d7aed4cff9d0ad6225.png&w=4096&q=74'
+        },
+        {
+          id: 28,
+          title: 'Garden Doors',
+          sub: 'Steel and glass',
+          height: 42,
+          chapter: 2,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103140_fce451c0-31d1-43c6-899f-b186b84224e3.b6b486a4dd3f5e09b0985d77506799e516b8871ada3a991c752678b0677158b7.png&w=4096&q=74'
+        },
+        {
+          id: 29,
+          title: 'Terraced Garden',
+          sub: 'Steps down to the water',
+          height: 30,
+          chapter: 3,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103134_58cdac9d-4ee1-404d-9d77-da1eec44a0b5.cfa4454e6b5afeddc7d0ca0f7b2fd783ac703d8846c7531c5803181ab0788e46.png&w=4096&q=74'
+        },
+        {
+          id: 30,
+          title: 'The Jetty',
+          sub: 'Lantern-lit timber',
+          height: 4,
+          chapter: 3,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103127_bb602cee-b9e9-4d89-9923-d93125f25a0b.75fd6e7123b61ba4f43dd4548837cf87a5461c4262b8e910d0c0fc5a32b55060.png&w=4096&q=74'
+        },
+        {
+          id: 31,
+          title: 'Water Pavilion',
+          sub: 'Glass on the water',
+          height: 3,
+          chapter: 3,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103116_5b7a60c4-e3a1-4f13-82fc-37c5a6da17fd.afd28714cdcf654ce94fcc08e1f121975f0492bdcc64ee5e22f49a1d8c8ed594.png&w=4096&q=74'
+        },
+        {
+          id: 32,
+          title: 'Pavilion Lounge',
+          sub: 'Timber and linen',
+          height: 3,
+          chapter: 3,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103107_57e9046f-b610-4bb7-9c04-b3913e47664c.b7fd69581b6795aa6e08d328111a4aa018e06a529704855abd447603fa5b6a41.png&w=4096&q=74'
+        },
+        {
+          id: 33,
+          title: 'Sea Window',
+          sub: 'Open to the horizon',
+          height: 3,
+          chapter: 3,
+          water: null,
+          baseUrl: 'https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261127_103100_88dafdaa-1c9d-4ecd-a103-c126598e53c1.64513799efced4d90c8377d5a497ba892f84b488a6851ee64127e6a07b6501ae.png&w=4096&q=74'
+        }
+      ];
+
+      const CHAPTERS = [
+        { label: '01 · The Tower', line1: 'Fall Into', line2: 'the Sky' },
+        { label: '02 · The Hills', line1: 'Follow', line2: 'the Light' },
+        { label: '03 · The Villa', line1: 'Every Door', line2: 'Stands Open' },
+        { label: '04 · The Shore', line1: 'Arrive at', line2: 'the Water' }
+      ];
+
+      const N = PICTURES.length; // 33
+
+      function getPictureUrl(index, size) {
+        const qualityMap = { 512: 72, 1024: 80, 2048: 78, 4096: 74 };
+        const q = qualityMap[size] || 74;
+        return PICTURES[index].baseUrl
+          .replace(/&w=\d+/, `&w=${size}`)
+          .replace(/&q=\d+/, `&q=${q}`);
+      }
+
+      function mod(n, m) {
+        return ((n % m) + m) % m;
+      }
+
+      function ringDistance(fromIdx, toIdx) {
+        let d = mod(toIdx - fromIdx, N);
+        if (d > N / 2) d -= N;
+        return d;
+      }
+
+      /* =========================================================================
+         2. DOM REFERENCES & RULER SETUP
+         ========================================================================= */
+      const canvas = document.getElementById('gl-canvas');
+      const loaderEl = document.getElementById('loader');
+      const loaderBarFill = document.getElementById('loader-bar-fill');
+      const scrollHintEl = document.getElementById('scroll-hint');
+      const chapterRowEl = document.getElementById('chapter-row');
+      const chapterLabelEl = document.getElementById('chapter-label');
+      const headlineEl = document.getElementById('headline');
+      const headlineLine1El = document.getElementById('headline-line-1');
+      const headlineLine2El = document.getElementById('headline-line-2');
+      const cardNextBtn = document.getElementById('card-next');
+      const nextThumbEl = document.getElementById('next-thumb');
+      const nextTextSwapEl = document.getElementById('next-text-swap');
+      const nextTitleEl = document.getElementById('next-title');
+      const nextSubEl = document.getElementById('next-sub');
+      const heightValueEl = document.getElementById('height-value');
+      const rulerTrackEl = document.getElementById('ruler-track');
+      const rulerDotEl = document.getElementById('ruler-dot');
+
+      // Populate height ruler ticks (0m to 240m, every 10m; major + labels every 60m)
+      for (let h = 0; h <= 240; h += 10) {
+        const pct = (h / 240) * 100;
+        const isMajor = h % 60 === 0;
+        const tick = document.createElement('div');
+        tick.className = `ruler-tick ${isMajor ? 'major' : 'minor'}`;
+        tick.style.bottom = `${pct}%`;
+        rulerTrackEl.appendChild(tick);
+
+        if (isMajor) {
+          const lbl = document.createElement('div');
+          lbl.className = 'ruler-label';
+          lbl.style.bottom = `${pct}%`;
+          lbl.textContent = `${h} m`;
+          rulerTrackEl.appendChild(lbl);
+        }
+      }
+
+      /* =========================================================================
+         3. REDUCED MOTION & DISPLAY METRICS
+         ========================================================================= */
+      const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let prefersReducedMotion = reducedMotionQuery.matches;
+      reducedMotionQuery.addEventListener('change', (e) => {
+        prefersReducedMotion = e.matches;
+        if (prefersReducedMotion) speed = 0;
+      });
+
+      const isMobileDevice = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (navigator.maxTouchPoints > 1 && window.innerWidth < 1024);
+
+      function getTargetSharpSize(canvasWidthDevicePx) {
+        if (canvasWidthDevicePx > 1100 && !isMobileDevice) return 4096;
+        if (canvasWidthDevicePx > 560) return 2048;
+        return 1024;
+      }
+
+      /* =========================================================================
+         4. WEBGL 2 CONTEXT & SHADERS
+         ========================================================================= */
+      const gl = canvas.getContext('webgl2', {
+        alpha: false,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        powerPreference: 'high-performance'
+      });
+
+      if (!gl) {
+        loaderEl.innerHTML = '<div style="font-family:Poppins,sans-serif;text-align:center;padding:24px;">WebGL 2 is required to experience AERIS Sky Homes.</div>';
+        return;
+      }
+
+      // Full-screen triangle vertex shader
+      const VERT_SRC = `#version 300 es
+        precision highp float;
+        const vec2 POS[3] = vec2[3](
+          vec2(-1.0, -1.0),
+          vec2( 3.0, -1.0),
+          vec2(-1.0,  3.0)
+        );
+        void main() {
+          gl_Position = vec4(POS[gl_VertexID], 0.0, 1.0);
+        }
+      `;
+
+      // Single-pass fragment shader:
+      // Evaluates the 3 nested pictures (k, k+1, k+2), soft 3% edge masks with f-closing,
+      // trilinear mipmap LOD with -0.5 bias, clamped neighbor unsharp firming,
+      // 0.45s sharp-tier crossfade, and subtle golden-hour still-water ripples.
+      const FRAG_SRC = `#version 300 es
+        precision highp float;
+
+        out vec4 fragColor;
+
+        uniform vec2 uResolution;
+        uniform float uF;
+        uniform float uTime;
+        uniform float uMotionEnabled;
+
+        // Layer 0 = k (outer), Layer 1 = k+1 (middle), Layer 2 = k+2 (inner)
+        uniform sampler2D uTexLow[3];
+        uniform sampler2D uTexHigh[3];
+        uniform float uBlend[3];       // 0.0 -> low only, 1.0 -> high only
+        uniform float uSizeLow[3];     // texture side in px (512 or 1024)
+        uniform float uSizeHigh[3];    // texture side in px (1024, 2048, 4096)
+
+        // Water params per layer: vec4(hasWater, topFrac, halfWidthFrac, widenFrac)
+        uniform vec4 uWater[3];
+
+        // Sample a single texture with explicit LOD (-0.5 bias) and clamped local sharpening
+        vec3 sampleLayerTex(sampler2D tex, vec2 uv, float texSize, float sidePx) {
+          // Compute mipmap level from ratio of texels to screen pixels, biased by -0.5
+          float texelsPerScreenPx = texSize / max(sidePx, 1.0);
+          float lod = max(0.0, log2(texelsPerScreenPx) - 0.5);
+
+          vec3 c = textureLod(tex, uv, lod).rgb;
+
+          // Firm up when picture is drawn larger than its texture file
+          // screenPxPerTexel = 1.0 / texelsPerScreenPx = sidePx / texSize
+          float screenPxPerTexel = sidePx / max(texSize, 1.0);
+          float sharpStrength = clamp((screenPxPerTexel - 0.7) * 1.15, 0.0, 1.4);
+
+          if (sharpStrength > 0.001) {
+            float inv = 1.0 / texSize;
+            vec3 n0 = textureLod(tex, uv + vec2( inv, 0.0), lod).rgb;
+            vec3 n1 = textureLod(tex, uv + vec2(-inv, 0.0), lod).rgb;
+            vec3 n2 = textureLod(tex, uv + vec2(0.0,  inv), lod).rgb;
+            vec3 n3 = textureLod(tex, uv + vec2(0.0, -inv), lod).rgb;
+
+            vec3 avg = 0.25 * (n0 + n1 + n2 + n3);
+            vec3 lo = min(min(n0, n1), min(n2, n3));
+            vec3 hi = max(max(n0, n1), max(n2, n3));
+
+            vec3 pushed = c + (c - avg) * sharpStrength;
+            c = clamp(pushed, lo, hi);
+          }
+
+          return c;
+        }
+
+        // Apply subtle horizontal water ripples & faint sun glint inside the picture's own ring
+        vec3 evalLayer(sampler2D texLow, sampler2D texHigh, float blend, float sizeLow, float sizeHigh, vec4 w, vec2 uv, float sidePx) {
+          float glint = 0.0;
+
+          if (w.x > 0.5 && uMotionEnabled > 0.5) {
+            float topY = w.y;
+            float halfW = w.z;
+            float widen = w.w;
+
+            // Vertical mask inside water region (uv.y = 0 at top, 1 at bottom)
+            float vDist = uv.y - topY;
+            if (vDist > 0.0) {
+              float vFade = smoothstep(0.0, 0.045, vDist) * (1.0 - smoothstep(0.94, 1.0, uv.y));
+              float tDown = clamp(vDist / max(1.0 - topY, 0.001), 0.0, 1.0);
+              float curHalfW = halfW + widen * tDown;
+              float xDist = abs(uv.x - 0.5);
+              float hFade = 1.0 - smoothstep(max(0.0, curHalfW - 0.06), curHalfW, xDist);
+
+              // Attenuate toward the inner cutout (middle 50% of this picture, uv in [0.25, 0.75])
+              // so the seam with picture k+1 stays pixel-exact
+              float innerEdgeDist = max(abs(uv.x - 0.5), abs(uv.y - 0.5));
+              float innerFade = smoothstep(0.245, 0.295, innerEdgeDist);
+
+              // Also attenuate near outer border (0..1)
+              float outerEdgeDist = max(abs(uv.x - 0.5), abs(uv.y - 0.5));
+              float outerFade = 1.0 - smoothstep(0.45, 0.495, outerEdgeDist);
+
+              float mask = vFade * hFade * innerFade * outerFade;
+              if (mask > 0.0005) {
+                // Fine horizontal ripples drifting slowly
+                float perspective = 1.0 + tDown * 2.6;
+                float phase1 = uv.y * 290.0 * perspective - uTime * 1.35 + sin(uv.x * 14.0 + uTime * 0.4) * 0.9;
+                float phase2 = uv.y * 510.0 * perspective + uTime * 0.95 - cos(uv.x * 23.0 - uTime * 0.3) * 0.7;
+                float wave = sin(phase1) * 0.65 + sin(phase2) * 0.35;
+
+                // Fraction of a screen pixel displacement
+                float dispPx = 0.65 * mask * wave;
+                uv.x += dispPx / max(sidePx, 1.0);
+
+                // Faint golden glint along wave crests near center horizon
+                float centerGlow = exp(-pow((uv.x - 0.5) * 4.5, 2.0));
+                glint = max(0.0, wave) * 0.032 * mask * centerGlow;
+              }
+            }
+          }
+
+          vec3 lowCol = sampleLayerTex(texLow, uv, sizeLow, sidePx);
+          vec3 col = lowCol;
+          if (blend > 0.001) {
+            vec3 highCol = sampleLayerTex(texHigh, uv, sizeHigh, sidePx);
+            col = mix(lowCol, highCol, blend);
+          }
+
+          col += vec3(1.0, 0.88, 0.68) * glint;
+          return col;
+        }
+
+        // Soft 3% border mask for an overlay square in UV space [0, 1]^2
+        float overlayAlpha(vec2 uv, float edgeWidth) {
+          if (uv.x <= 0.0 || uv.x >= 1.0 || uv.y <= 0.0 || uv.y >= 1.0) {
+            return 0.0;
+          }
+          if (edgeWidth <= 0.00001) {
+            return 1.0;
+          }
+          float dx = min(uv.x, 1.0 - uv.x);
+          float dy = min(uv.y, 1.0 - uv.y);
+          float d = min(dx, dy);
+          return smoothstep(0.0, edgeWidth, d);
+        }
+
+        void main() {
+          // Screen-space offset from exact center (in device pixels)
+          // Flip Y so UV (0,0) is top-left of photograph
+          vec2 fragPx = vec2(gl_FragCoord.x, uResolution.y - gl_FragCoord.y);
+          vec2 delta = fragPx - 0.5 * uResolution;
+
+          float baseSide = max(uResolution.x, uResolution.y);
+          float zoom = exp2(uF);
+
+          // Layer 0 (picture k): side = baseSide * 2^f
+          float side0 = baseSide * zoom;
+          vec2 uv0 = delta / side0 + 0.5;
+
+          // Layer 1 (picture k+1): half of Layer 0
+          float side1 = side0 * 0.5;
+          vec2 uv1 = delta / side1 + 0.5;
+
+          // Layer 2 (picture k+2): quarter of Layer 0
+          float side2 = side0 * 0.25;
+          vec2 uv2 = delta / side2 + 0.5;
+
+          // Soft edge widths (3% of overlay side; Layer 1 closes to 0 as f goes 0.72 -> 1.0)
+          float edge1 = 0.03 * (1.0 - smoothstep(0.72, 1.0, uF));
+          float edge2 = 0.03;
+
+          float a1 = overlayAlpha(uv1, edge1);
+          float a2 = overlayAlpha(uv2, edge2);
+
+          vec3 color = vec3(0.051, 0.078, 0.125); // #0d1420 fallback
+
+          // Only sample layers that actually contribute to this pixel (using constant sampler indices 0, 1, 2)
+          if (a1 < 0.9999) {
+            color = evalLayer(uTexLow[0], uTexHigh[0], uBlend[0], uSizeLow[0], uSizeHigh[0], uWater[0], uv0, side0);
+          }
+
+          if (a1 > 0.0001) {
+            vec3 col1 = a2 < 0.9999
+              ? evalLayer(uTexLow[1], uTexHigh[1], uBlend[1], uSizeLow[1], uSizeHigh[1], uWater[1], uv1, side1)
+              : vec3(0.0);
+            if (a2 > 0.0001) {
+              vec3 col2 = evalLayer(uTexLow[2], uTexHigh[2], uBlend[2], uSizeLow[2], uSizeHigh[2], uWater[2], uv2, side2);
+              col1 = mix(col1, col2, a2);
+            }
+            color = mix(color, col1, a1);
+          }
+
+          fragColor = vec4(color, 1.0);
+        }
+      `;
+
+      function compileShader(type, src) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, src);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          console.error('Shader compile error:', gl.getShaderInfoLog(shader));
+          gl.deleteShader(shader);
+          return null;
+        }
+        return shader;
+      }
+
+      const program = gl.createProgram();
+      const vs = compileShader(gl.VERTEX_SHADER, VERT_SRC);
+      const fs = compileShader(gl.FRAGMENT_SHADER, FRAG_SRC);
+      gl.attachShader(program, vs);
+      gl.attachShader(program, fs);
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        console.error('Program link error:', gl.getProgramInfoLog(program));
+      }
+      gl.useProgram(program);
+
+      const emptyVao = gl.createVertexArray();
+      gl.bindVertexArray(emptyVao);
+
+      // Uniform locations
+      const uResolutionLoc = gl.getUniformLocation(program, 'uResolution');
+      const uFLoc = gl.getUniformLocation(program, 'uF');
+      const uTimeLoc = gl.getUniformLocation(program, 'uTime');
+      const uMotionEnabledLoc = gl.getUniformLocation(program, 'uMotionEnabled');
+
+      const uTexLowLocs = [0, 1, 2].map((i) => gl.getUniformLocation(program, `uTexLow[${i}]`));
+      const uTexHighLocs = [0, 1, 2].map((i) => gl.getUniformLocation(program, `uTexHigh[${i}]`));
+      const uBlendLocs = [0, 1, 2].map((i) => gl.getUniformLocation(program, `uBlend[${i}]`));
+      const uSizeLowLocs = [0, 1, 2].map((i) => gl.getUniformLocation(program, `uSizeLow[${i}]`));
+      const uSizeHighLocs = [0, 1, 2].map((i) => gl.getUniformLocation(program, `uSizeHigh[${i}]`));
+      const uWaterLocs = [0, 1, 2].map((i) => gl.getUniformLocation(program, `uWater[${i}]`));
+
+      // Bind texture unit indices 0..2 for low, 3..5 for high
+      for (let i = 0; i < 3; i++) {
+        gl.uniform1i(uTexLowLocs[i], i);
+        gl.uniform1i(uTexHighLocs[i], i + 3);
+      }
+
+      // 1x1 warm-dark fallback texture so no sampler is ever unbound/incomplete
+      const fallbackTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, fallbackTex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RGBA,
+        1,
+        1,
+        0,
+        gl.RGBA,
+        gl.UNSIGNED_BYTE,
+        new Uint8Array([13, 20, 32, 255])
+      );
+
+      /* =========================================================================
+         5. INCREMENTAL GPU MIPMAP & TEXTURE POOLING SYSTEM
+         ========================================================================= */
+      // Custom 2x2 box-filter downsampler FBO so mipmaps for 2048/4096 textures are built
+      // across multiple frames (4 bands for level 1, 1 frame for remaining levels)
+      // without ever blocking a 120 Hz frame.
+      const DOWNSAMPLE_FRAG = `#version 300 es
+        precision highp float;
+        out vec4 fragColor;
+        uniform sampler2D uSrc;
+        uniform int uSrcLevel;
+        void main() {
+          ivec2 dstCoord = ivec2(gl_FragCoord.xy);
+          ivec2 base = dstCoord * 2;
+          vec4 c0 = texelFetch(uSrc, base + ivec2(0, 0), uSrcLevel);
+          vec4 c1 = texelFetch(uSrc, base + ivec2(1, 0), uSrcLevel);
+          vec4 c2 = texelFetch(uSrc, base + ivec2(0, 1), uSrcLevel);
+          vec4 c3 = texelFetch(uSrc, base + ivec2(1, 1), uSrcLevel);
+          fragColor = 0.25 * (c0 + c1 + c2 + c3);
+        }
+      `;
+
+      const dsProgram = gl.createProgram();
+      gl.attachShader(dsProgram, vs);
+      gl.attachShader(dsProgram, compileShader(gl.FRAGMENT_SHADER, DOWNSAMPLE_FRAG));
+      gl.linkProgram(dsProgram);
+      const dsSrcLoc = gl.getUniformLocation(dsProgram, 'uSrc');
+      const dsSrcLevelLoc = gl.getUniformLocation(dsProgram, 'uSrcLevel');
+      const mipFbo = gl.createFramebuffer();
+
+      function configureTextureParams(tex, maxLevel) {
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, 0);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, maxLevel);
+      }
+
+      // Pool of reusable 4096x4096 WebGLTextures (5 pre-allocated during loader, never destroyed)
+      const pool4096 = [];
+      function createAllocated4096Texture() {
+        const tex = gl.createTexture();
+        const levels = 13; // log2(4096) + 1 -> levels 0..12 down to 1x1
+        configureTextureParams(tex, levels - 1);
+        gl.texStorage2D(gl.TEXTURE_2D, levels, gl.RGBA8, 4096, 4096);
+        return tex;
+      }
+
+      function acquireTexture(size) {
+        if (size === 4096) {
+          if (pool4096.length > 0) return pool4096.pop();
+          return createAllocated4096Texture();
+        }
+        const tex = gl.createTexture();
+        const levels = Math.floor(Math.log2(size)) + 1;
+        configureTextureParams(tex, levels - 1);
+        gl.texStorage2D(gl.TEXTURE_2D, levels, gl.RGBA8, size, size);
+        return tex;
+      }
+
+      function releaseTexture(tex, size) {
+        if (!tex) return;
+        if (size === 4096) {
+          pool4096.push(tex);
+        } else {
+          gl.deleteTexture(tex);
+        }
+      }
+
+      // Per-picture texture state
+      const picStates = PICTURES.map((_, idx) => ({
+        idx,
+        tex512: null,
+        tex1024: null,
+        loading1024: false,
+        abort1024: null,
+        texSharp: null,
+        sharpSize: 0,
+        loadingSharpSize: 0,
+        abortSharp: null,
+        // Current active shader pair & 0.45s fade state
+        lowTex: null,
+        lowSize: 512,
+        highTex: null,
+        highSize: 512,
+        blendAlpha: 0,
+        blendStartTime: 0
+      }));
+
+      function promotePictureTexture(state, newTex, newSize, nowSec) {
+        if (!state.lowTex) {
+          state.lowTex = newTex;
+          state.lowSize = newSize;
+          state.highTex = newTex;
+          state.highSize = newSize;
+          state.blendAlpha = 0;
+          return;
+        }
+        if (state.blendAlpha >= 0.99 && state.highTex) {
+          state.lowTex = state.highTex;
+          state.lowSize = state.highSize;
+        }
+        if (newSize > state.lowSize) {
+          state.highTex = newTex;
+          state.highSize = newSize;
+          state.blendStartTime = nowSec;
+          state.blendAlpha = 0.002;
+        } else if (newSize === state.lowSize) {
+          state.lowTex = newTex;
+          state.highTex = newTex;
+          state.blendAlpha = 0;
+        }
+      }
+
+      function downgradePictureTextureIfReleased(state) {
+        const bestTex = state.texSharp || state.tex1024 || state.tex512;
+        const bestSize = state.texSharp ? state.sharpSize : (state.tex1024 ? 1024 : 512);
+        state.lowTex = bestTex;
+        state.lowSize = bestSize;
+        state.highTex = bestTex;
+        state.highSize = bestSize;
+        state.blendAlpha = 0;
+      }
+
+      // Queue of incremental strip-upload & mipmap-building jobs
+      const gpuUploadQueue = [];
+
+      // Measure approximate display refresh rate to decide 1 vs 2 strips per frame
+      let detectedRefreshHz = 120;
+      let frameIntervals = [];
+      let lastRafTime = 0;
+
+      function releaseSourceAsset(src) {
+        if (src && typeof src.close === 'function') {
+          try { src.close(); } catch (_) {}
+        }
+      }
+
+      function enqueueSlicedUpload(picIdx, size, sourceAsset, onComplete) {
+        const tex = acquireTexture(size);
+        const stripHeight = size === 4096 ? 128 : (size === 2048 ? 256 : size);
+        gpuUploadQueue.push({
+          picIdx,
+          size,
+          source: sourceAsset,
+          tex,
+          phase: 'uploadSlice', // 'uploadSlice' -> 'mip1' -> 'mipRest'
+          nextRow: 0,
+          stripHeight,
+          mipBand: 0,
+          sliceCanvas: null,
+          sliceCtx: null,
+          onComplete,
+          cancelled: false
+        });
+      }
+
+      function buildMipBandOrRest(job) {
+        if (job.phase === 'mip1') {
+          // Build mip level 1 (half size) in 4 horizontal bands across 4 frames
+          const halfSize = job.size >> 1;
+          const bandH = halfSize >> 2;
+          const y0 = job.mipBand * bandH;
+          const h = job.mipBand === 3 ? (halfSize - y0) : bandH;
+
+          gl.useProgram(dsProgram);
+          gl.activeTexture(gl.TEXTURE6);
+          gl.bindTexture(gl.TEXTURE_2D, job.tex);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, 0);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 0);
+          gl.uniform1i(dsSrcLoc, 6);
+          gl.uniform1i(dsSrcLevelLoc, 0);
+
+          gl.bindFramebuffer(gl.FRAMEBUFFER, mipFbo);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, job.tex, 1);
+          gl.viewport(0, y0, halfSize, h);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+          job.mipBand++;
+          if (job.mipBand >= 4) {
+            job.phase = 'mipRest';
+          }
+
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.viewport(0, 0, canvas.width, canvas.height);
+          gl.useProgram(program);
+        } else if (job.phase === 'mipRest') {
+          // Build remaining mip levels (2 .. maxLevel down to 1x1) in one frame
+          const maxLevel = Math.floor(Math.log2(job.size));
+          gl.useProgram(dsProgram);
+          gl.activeTexture(gl.TEXTURE6);
+          gl.bindTexture(gl.TEXTURE_2D, job.tex);
+          gl.uniform1i(dsSrcLoc, 6);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, mipFbo);
+
+          let lvlSize = job.size >> 1;
+          for (let lvl = 2; lvl <= maxLevel; lvl++) {
+            lvlSize = Math.max(1, lvlSize >> 1);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, lvl - 1);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, lvl - 1);
+            gl.uniform1i(dsSrcLevelLoc, lvl - 1);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, job.tex, lvl);
+            gl.viewport(0, 0, lvlSize, lvlSize);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+          }
+
+          // Restore full mip range [0..maxLevel] so WebGL 2 texture is 100% mipmap-complete
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_BASE_LEVEL, 0);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, maxLevel);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.viewport(0, 0, canvas.width, canvas.height);
+          gl.useProgram(program);
+
+          gpuUploadQueue.shift();
+          job.onComplete(job.tex);
+        }
+      }
+
+      function tickGpuUploads() {
+        if (gpuUploadQueue.length === 0) return;
+        const job = gpuUploadQueue[0];
+        if (job.cancelled) {
+          releaseSourceAsset(job.source);
+          if (job.sliceCanvas) {
+            job.sliceCanvas.width = 0;
+            job.sliceCanvas.height = 0;
+          }
+          releaseTexture(job.tex, job.size);
+          gpuUploadQueue.shift();
+          return;
+        }
+
+        if (job.phase === 'uploadSlice') {
+          if (job.size <= 1024) {
+            gl.bindTexture(gl.TEXTURE_2D, job.tex);
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, job.source);
+            gl.generateMipmap(gl.TEXTURE_2D);
+            releaseSourceAsset(job.source);
+            job.source = null;
+            gpuUploadQueue.shift();
+            job.onComplete(job.tex);
+            return;
+          }
+
+          // For 2048 and 4096: upload 128 or 256 rows per frame (2 strips on 60Hz screens)
+          const stripsThisFrame = detectedRefreshHz < 90 ? 2 : 1;
+          if (!job.sliceCanvas) {
+            job.sliceCanvas = document.createElement('canvas');
+            job.sliceCanvas.width = job.size;
+            job.sliceCanvas.height = job.stripHeight;
+            job.sliceCtx = job.sliceCanvas.getContext('2d', { alpha: false });
+          }
+
+          const srcW = job.source.width || job.size;
+          const srcH = job.source.height || job.size;
+          const scaleY = srcH / job.size;
+
+          gl.bindTexture(gl.TEXTURE_2D, job.tex);
+          for (let s = 0; s < stripsThisFrame && job.nextRow < job.size; s++) {
+            const h = Math.min(job.stripHeight, job.size - job.nextRow);
+            job.sliceCtx.drawImage(
+              job.source,
+              0,
+              job.nextRow * scaleY,
+              srcW,
+              h * scaleY,
+              0,
+              0,
+              job.size,
+              h
+            );
+            gl.texSubImage2D(
+              gl.TEXTURE_2D,
+              0,
+              0,
+              job.nextRow,
+              job.size,
+              h,
+              gl.RGBA,
+              gl.UNSIGNED_BYTE,
+              job.sliceCanvas
+            );
+            job.nextRow += h;
+          }
+
+          if (job.nextRow >= job.size) {
+            releaseSourceAsset(job.source);
+            job.source = null;
+            job.sliceCanvas.width = 0;
+            job.sliceCanvas.height = 0;
+            job.sliceCanvas = null;
+            job.sliceCtx = null;
+            job.phase = 'mip1';
+            job.mipBand = 0;
+          }
+        } else {
+          buildMipBandOrRest(job);
+        }
+      }
+
+      /* =========================================================================
+         6. NETWORK STREAMING & LOADER (512 -> 1024 -> 2048/4096)
+         ========================================================================= */
+      // Reliable cross-origin image loader supporting both fetch+createImageBitmap
+      // and HTMLImageElement fallback, with timeout protection so loader never stalls.
+      async function loadDecodedImage(url, signal, timeoutMs = 12000) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        const onOuterAbort = () => controller.abort();
+        if (signal) {
+          if (signal.aborted) {
+            clearTimeout(timer);
+            throw new DOMException('Aborted', 'AbortError');
+          }
+          signal.addEventListener('abort', onOuterAbort, { once: true });
+        }
+
+        try {
+          if (typeof createImageBitmap === 'function') {
+            const res = await fetch(url, { mode: 'cors', signal: controller.signal });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const blob = await res.blob();
+            if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+            return await createImageBitmap(blob);
+          }
+        } catch (err) {
+          if (signal && signal.aborted) throw err;
+          // Fall back to HTMLImageElement with crossOrigin = 'anonymous'
+        } finally {
+          clearTimeout(timer);
+          if (signal) signal.removeEventListener('abort', onOuterAbort);
+        }
+
+        return await new Promise((resolve, reject) => {
+          if (signal && signal.aborted) {
+            reject(new DOMException('Aborted', 'AbortError'));
+            return;
+          }
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.decoding = 'async';
+
+          const t = setTimeout(() => {
+            img.src = '';
+            reject(new Error('Image timeout'));
+          }, timeoutMs);
+
+          const cleanup = () => {
+            clearTimeout(t);
+            if (signal) signal.removeEventListener('abort', abortImg);
+          };
+
+          const abortImg = () => {
+            cleanup();
+            img.src = '';
+            reject(new DOMException('Aborted', 'AbortError'));
+          };
+
+          if (signal) signal.addEventListener('abort', abortImg, { once: true });
+
+          img.onload = () => {
+            cleanup();
+            resolve(img);
+          };
+          img.onerror = () => {
+            cleanup();
+            reject(new Error('Image load error'));
+          };
+          img.src = url;
+        });
+      }
+
+      // Initial loader: load all 33 pictures at 512px + pre-allocate 5 x 4096px textures
+      async function bootstrapInitialRing() {
+        let loadedCount = 0;
+        const totalSteps = N + 5;
+
+        const updateLoader = () => {
+          loadedCount++;
+          const ratio = Math.min(1, loadedCount / totalSteps);
+          loaderBarFill.style.transform = `scaleX(${ratio})`;
+        };
+
+        // Pre-allocate 5 x 4096 textures incrementally while loader is visible
+        const allocPromise = (async () => {
+          for (let i = 0; i < 5; i++) {
+            await new Promise((r) => requestAnimationFrame(r));
+            pool4096.push(createAllocated4096Texture());
+            updateLoader();
+          }
+        })();
+
+        // Load all 33 x 512px images in parallel batches, prioritizing starting neighborhood (around T=4.1)
+        const order = [];
+        for (let offset = 0; offset < N; offset++) {
+          order.push(mod(4 + offset, N));
+        }
+
+        const concurrency = 6;
+        let cursor = 0;
+        const workers = Array.from({ length: concurrency }, async () => {
+          while (cursor < order.length) {
+            const idx = order[cursor++];
+            const url = getPictureUrl(idx, 512);
+            try {
+              const asset = await loadDecodedImage(url, null, 10000);
+              const tex = acquireTexture(512);
+              gl.bindTexture(gl.TEXTURE_2D, tex);
+              gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, asset);
+              gl.generateMipmap(gl.TEXTURE_2D);
+              releaseSourceAsset(asset);
+
+              const st = picStates[idx];
+              st.tex512 = tex;
+              st.lowTex = tex;
+              st.lowSize = 512;
+              st.highTex = tex;
+              st.highSize = 512;
+            } catch (err) {
+              console.warn(`Retrying 512px load for picture ${idx + 1}:`, err);
+              try {
+                const retryAsset = await loadDecodedImage(url, null, 8000);
+                const tex = acquireTexture(512);
+                gl.bindTexture(gl.TEXTURE_2D, tex);
+                gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, retryAsset);
+                gl.generateMipmap(gl.TEXTURE_2D);
+                releaseSourceAsset(retryAsset);
+
+                const st = picStates[idx];
+                st.tex512 = tex;
+                st.lowTex = tex;
+                st.lowSize = 512;
+                st.highTex = tex;
+                st.highSize = 512;
+              } catch (_) {
+                // Keep fallback texture so loader completes cleanly
+              }
+            }
+            updateLoader();
+          }
+        });
+
+        await Promise.all([allocPromise, ...workers]);
+      }
+
+      // Dynamic streaming manager (called every frame)
+      let active1024Count = 0;
+      let activeSharpCount = 0;
+      const MAX_CONCURRENT_1024 = 1;
+      const MAX_CONCURRENT_SHARP = 3;
+
+      function updateTextureStreaming(currentK, travelDir, absSpeed, nowSec) {
+        const targetSharp = getTargetSharpSize(canvas.width);
+
+        // 1. Release distant textures & abort stale in-flight sharp requests
+        for (let i = 0; i < N; i++) {
+          const st = picStates[i];
+          const dist = ringDistance(currentK, i);
+          const absDist = Math.abs(dist);
+          const dirDist = dist * travelDir;
+
+          // Drop 1024px beyond 13 pictures away
+          if (st.tex1024 && absDist > 13) {
+            releaseTexture(st.tex1024, 1024);
+            st.tex1024 = null;
+            downgradePictureTextureIfReleased(st);
+          }
+
+          // Release sharp versions > 3 pictures away (or > 6 for 2048px)
+          if (st.texSharp) {
+            const dropLimit = st.sharpSize === 2048 ? 6 : 3;
+            if (absDist > dropLimit) {
+              releaseTexture(st.texSharp, st.sharpSize);
+              st.texSharp = null;
+              st.sharpSize = 0;
+              downgradePictureTextureIfReleased(st);
+            }
+          }
+
+          // Cancel sharp downloads already > 4 pictures behind travel direction
+          if (st.loadingSharpSize > 0 && dirDist < -4 && st.abortSharp) {
+            st.abortSharp.abort();
+            st.abortSharp = null;
+            st.loadingSharpSize = 0;
+          }
+        }
+
+        // 2. Schedule 1024px downloads (1 at a time, nearest first, up to 9 ahead and 5 behind)
+        if (active1024Count < MAX_CONCURRENT_1024) {
+          let bestIdx = -1;
+          let bestScore = Infinity;
+
+          for (let i = 0; i < N; i++) {
+            const st = picStates[i];
+            if (st.tex1024 || st.loading1024) continue;
+            const dist = ringDistance(currentK, i);
+            const dirDist = dist * travelDir;
+            if (dirDist >= -5 && dirDist <= 9) {
+              const score = Math.abs(dist) + (dirDist < 0 ? 0.5 : 0);
+              if (score < bestScore) {
+                bestScore = score;
+                bestIdx = i;
+              }
+            }
+          }
+
+          if (bestIdx !== -1) {
+            const st = picStates[bestIdx];
+            st.loading1024 = true;
+            active1024Count++;
+            const ctrl = new AbortController();
+            st.abort1024 = ctrl;
+
+            loadDecodedImage(getPictureUrl(bestIdx, 1024), ctrl.signal, 15000)
+              .then((asset) => {
+                st.loading1024 = false;
+                st.abort1024 = null;
+                active1024Count = Math.max(0, active1024Count - 1);
+                enqueueSlicedUpload(bestIdx, 1024, asset, (tex) => {
+                  st.tex1024 = tex;
+                  if (!st.texSharp) {
+                    promotePictureTexture(st, tex, 1024, performance.now() * 0.001);
+                  }
+                });
+              })
+              .catch(() => {
+                st.loading1024 = false;
+                st.abort1024 = null;
+                active1024Count = Math.max(0, active1024Count - 1);
+              });
+          }
+        }
+
+        // 3. Schedule sharp downloads (2048 or 4096) for current, next 3 in travelDir, and 1 behind
+        // Never start sharp downloads while moving faster than 1.4 pictures/sec
+        if (targetSharp >= 2048 && absSpeed <= 1.4 && activeSharpCount < MAX_CONCURRENT_SHARP) {
+          const candidates = [
+            currentK,
+            mod(currentK + travelDir, N),
+            mod(currentK + 2 * travelDir, N),
+            mod(currentK + 3 * travelDir, N),
+            mod(currentK - travelDir, N)
+          ];
+
+          for (const idx of candidates) {
+            if (activeSharpCount >= MAX_CONCURRENT_SHARP) break;
+            const st = picStates[idx];
+            if ((st.texSharp && st.sharpSize >= targetSharp) || st.loadingSharpSize >= targetSharp) {
+              continue;
+            }
+
+            st.loadingSharpSize = targetSharp;
+            activeSharpCount++;
+            const ctrl = new AbortController();
+            st.abortSharp = ctrl;
+
+            loadDecodedImage(getPictureUrl(idx, targetSharp), ctrl.signal, 25000)
+              .then((asset) => {
+                if (st.loadingSharpSize === 0) {
+                  releaseSourceAsset(asset);
+                  activeSharpCount = Math.max(0, activeSharpCount - 1);
+                  return;
+                }
+                enqueueSlicedUpload(idx, targetSharp, asset, (tex) => {
+                  st.loadingSharpSize = 0;
+                  st.abortSharp = null;
+                  activeSharpCount = Math.max(0, activeSharpCount - 1);
+
+                  const distNow = Math.abs(ringDistance(mod(Math.floor(T), N), idx));
+                  const limit = targetSharp === 2048 ? 6 : 3;
+                  if (distNow > limit) {
+                    releaseTexture(tex, targetSharp);
+                    return;
+                  }
+
+                  if (st.texSharp) {
+                    releaseTexture(st.texSharp, st.sharpSize);
+                  }
+                  st.texSharp = tex;
+                  st.sharpSize = targetSharp;
+                  promotePictureTexture(st, tex, targetSharp, performance.now() * 0.001);
+                });
+              })
+              .catch(() => {
+                st.loadingSharpSize = 0;
+                st.abortSharp = null;
+                activeSharpCount = Math.max(0, activeSharpCount - 1);
+              });
+          }
+        }
+      }
+
+      /* =========================================================================
+         7. VIEWPORT RESIZING (DPR CAPPED AT 2, MAX 9.5M PIXELS)
+         ========================================================================= */
+      function resizeCanvas() {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        while (dpr > 0.5 && (vw * dpr) * (vh * dpr) > 9500000) {
+          dpr = Math.max(0.5, dpr - 0.25);
+        }
+
+        const w = Math.max(1, Math.round(vw * dpr));
+        const h = Math.max(1, Math.round(vh * dpr));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+          gl.viewport(0, 0, w, h);
+        }
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      /* =========================================================================
+         8. PHYSICS, MOVEMENT & USER INPUT
+         ========================================================================= */
+      const BASE_DRIFT = 0.085; // pictures per second
+      const MAX_SPEED = 3.2;
+
+      let T = 4.1;              // Starts at Picture #5 ("The Crown", index 4) + 0.1
+      let speed = prefersReducedMotion ? 0 : BASE_DRIFT;
+      let driftDir = 1;         // +1 inward, -1 outward
+      let driftPaused = false;
+      let hintDismissed = false;
+
+      function dismissScrollHint() {
+        if (!hintDismissed) {
+          hintDismissed = true;
+          scrollHintEl.classList.add('is-dismissed');
+        }
+      }
+
+      function applySpeedPush(deltaSpeed) {
+        if (deltaSpeed !== 0) {
+          driftDir = deltaSpeed > 0 ? 1 : -1;
+          dismissScrollHint();
+        }
+        speed = Math.max(-MAX_SPEED, Math.min(MAX_SPEED, speed + deltaSpeed));
+      }
+
+      // Wheel / Trackpad
+      window.addEventListener('wheel', (e) => {
+        if (navModalEl.classList.contains('is-open')) return;
+        e.preventDefault();
+        let dy = e.deltaY;
+        if (e.deltaMode === 1) dy *= 16;
+        else if (e.deltaMode === 2) dy *= window.innerHeight;
+
+        const clamped = Math.max(-240, Math.min(240, dy));
+        applySpeedPush(clamped * 0.0022);
+      }, { passive: false });
+
+      // Pointer Drag (Mouse & Touch)
+      let isDragging = false;
+      let lastPointerY = 0;
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        isDragging = true;
+        lastPointerY = e.clientY;
+        canvas.classList.add('is-dragging');
+        canvas.setPointerCapture(e.pointerId);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const dy = e.clientY - lastPointerY;
+        lastPointerY = e.clientY;
+        // Dragged upward (dy < 0) adds +0.008 per px; downward (dy > 0) subtracts 0.008 per px
+        if (dy !== 0) {
+          applySpeedPush(-dy * 0.008);
+        }
+      });
+
+      function endDrag(e) {
+        if (!isDragging) return;
+        isDragging = false;
+        canvas.classList.remove('is-dragging');
+        if (e.pointerId !== undefined && canvas.hasPointerCapture(e.pointerId)) {
+          canvas.releasePointerCapture(e.pointerId);
+        }
+      }
+
+      canvas.addEventListener('pointerup', endDrag);
+      canvas.addEventListener('pointercancel', endDrag);
+
+      // Keyboard Controls
+      window.addEventListener('keydown', (e) => {
+        if (navModalEl.classList.contains('is-open')) {
+          if (e.key === 'Escape') closeModal();
+          return;
+        }
+        if (e.key === 'ArrowDown' || e.key === 'PageDown') {
+          e.preventDefault();
+          applySpeedPush(0.9);
+        } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+          e.preventDefault();
+          applySpeedPush(-0.9);
+        } else if (e.code === 'Space') {
+          e.preventDefault();
+          dismissScrollHint();
+          driftPaused = !driftPaused;
+          if (driftPaused && Math.abs(speed) <= BASE_DRIFT + 0.01) {
+            speed = 0;
+          }
+        }
+      });
+
+      // Clicking Card 1 gives a push of +1.5
+      cardNextBtn.addEventListener('click', () => {
+        applySpeedPush(1.5);
+      });
+
+      // Wordmark resets smoothly near The Crown
+      document.getElementById('wordmark-reset').addEventListener('click', () => {
+        T = 4.1;
+        driftDir = 1;
+        speed = prefersReducedMotion ? 0 : 0.45;
+      });
+
+      /* =========================================================================
+         9. INTERFACE STATE UPDATES (CHAPTER TRANSITIONS, NEXT CARD, HEIGHT & RULER)
+         ========================================================================= */
+      let activeChapterIdx = 0;
+      let chapterTransitionTimer = null;
+      let displayedNextIdx = -1;
+      let swapTimer = null;
+      let lastRenderedHeightInt = -1;
+
+      function triggerChapterTransition(newChapterIdx) {
+        if (newChapterIdx === activeChapterIdx) return;
+        activeChapterIdx = newChapterIdx;
+
+        if (chapterTransitionTimer) {
+          clearTimeout(chapterTransitionTimer);
+          chapterTransitionTimer = null;
+        }
+
+        // Slide existing lines up out of clipped rows + fade out chapter label
+        chapterRowEl.classList.add('is-fading');
+        headlineEl.classList.remove('is-preparing');
+        headlineEl.classList.add('is-exiting');
+
+        // 0.82s later, bring new lines up into place from below and fade label back in
+        chapterTransitionTimer = setTimeout(() => {
+          const ch = CHAPTERS[newChapterIdx];
+          chapterLabelEl.textContent = ch.label;
+          headlineLine1El.textContent = ch.line1;
+          headlineLine2El.textContent = ch.line2;
+
+          headlineEl.classList.remove('is-exiting');
+          headlineEl.classList.add('is-preparing');
+
+          // Force reflow so preparing position applies immediately
+          void headlineEl.offsetWidth;
+
+          headlineEl.classList.remove('is-preparing');
+          chapterRowEl.classList.remove('is-fading');
+        }, 820);
+      }
+
+      function updateNextCard(nextIdx) {
+        if (nextIdx === displayedNextIdx) return;
+        displayedNextIdx = nextIdx;
+        const pic = PICTURES[nextIdx];
+        const thumbUrl = getPictureUrl(nextIdx, 512);
+
+        if (swapTimer) clearTimeout(swapTimer);
+        nextTextSwapEl.classList.add('is-swapping');
+        nextThumbEl.style.opacity = '0.35';
+
+        swapTimer = setTimeout(() => {
+          nextTitleEl.textContent = pic.title;
+          nextSubEl.textContent = pic.sub;
+          nextThumbEl.src = thumbUrl;
+          nextThumbEl.alt = pic.title;
+          nextTextSwapEl.classList.remove('is-swapping');
+          nextThumbEl.style.opacity = '1';
+        }, 140);
+      }
+
+      function updateUI(k0, f) {
+        // Primary picture filling most of the screen
+        const dominantIdx = f < 0.5 ? k0 : mod(k0 + 1, N);
+        const nextIdx = mod(dominantIdx + 1, N);
+
+        // Chapter update
+        const chIdx = PICTURES[dominantIdx].chapter;
+        if (chIdx !== activeChapterIdx) {
+          triggerChapterTransition(chIdx);
+        }
+
+        // Next card update
+        updateNextCard(nextIdx);
+
+        // Smooth height interpolation between picture k0 and k0+1
+        const h0 = PICTURES[k0].height;
+        const h1 = PICTURES[mod(k0 + 1, N)].height;
+        // Smooth ease-in-out between consecutive pictures
+        const smoothF = f * f * (3 - 2 * f);
+        const currentHeight = h0 + (h1 - h0) * smoothF;
+
+        const roundedH = Math.round(currentHeight);
+        if (roundedH !== lastRenderedHeightInt) {
+          lastRenderedHeightInt = roundedH;
+          heightValueEl.textContent = String(roundedH);
+        }
+
+        // Update right-edge height ruler dot (0m to 240m)
+        const clampedPct = Math.max(0, Math.min(100, (currentHeight / 240) * 100));
+        rulerDotEl.style.bottom = `${clampedPct}%`;
+      }
+
+      /* =========================================================================
+         10. NAVIGATION MODAL INTERACTIONS
+         ========================================================================= */
+      const navModalEl = document.getElementById('nav-modal');
+      const modalKickerEl = document.getElementById('modal-kicker');
+      const modalTitleEl = document.getElementById('modal-title');
+      const modalBodyEl = document.getElementById('modal-body');
+
+      const MODAL_CONTENT = {
+        find: {
+          kicker: 'PRIVATE RESIDENCES',
+          title: 'Find Your Sky',
+          body: 'Fifty-two stories above the harbor, each full-floor AERIS Sky Home frames uninterrupted golden-hour horizons from private travertine terraces. Jump directly to any chapter of the architectural sequence below.'
+        },
+        contact: {
+          kicker: 'PRIVATE ADVISORY',
+          title: 'Get in Touch',
+          body: 'Private viewings of the Level 52 Sky Penthouse and the Hilltop Vineyard Estate are arranged by appointment through our architectural concierge desk at concierge@aerisskyhomes.example.'
+        },
+        residences: {
+          kicker: 'PORTFOLIO',
+          title: 'Global Residences',
+          body: 'From the 234-metre waterfront spire to the coastal olive-grove estate and over-water timber pavilion, every AERIS residence is conceived as a seamless threshold between shelter and horizon.'
+        },
+        projects: {
+          kicker: 'ARCHITECTURAL MONOGRAPH',
+          title: 'View Projects',
+          body: 'Crafted in honed travertine, warm European walnut, hand-patinated bronze, and low-iron acoustic glass. Select a chapter below to glide directly to that space.'
+        }
+      };
+
+      function openModal(key) {
+        const info = MODAL_CONTENT[key] || MODAL_CONTENT.find;
+        modalKickerEl.textContent = info.kicker;
+        modalTitleEl.textContent = info.title;
+        modalBodyEl.textContent = info.body;
+        navModalEl.classList.add('is-open');
+      }
+
+      function closeModal() {
+        navModalEl.classList.remove('is-open');
+      }
+
+      document.querySelectorAll('.nav-link[data-modal]').forEach((btn) => {
+        btn.addEventListener('click', () => openModal(btn.dataset.modal));
+      });
+
+      document.getElementById('modal-close').addEventListener('click', closeModal);
+      navModalEl.addEventListener('click', (e) => {
+        if (e.target === navModalEl) closeModal();
+      });
+
+      document.querySelectorAll('.chapter-jump-btn[data-jump]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetT = parseFloat(btn.dataset.jump);
+          if (!Number.isNaN(targetT)) {
+            T = targetT;
+            driftDir = 1;
+            speed = prefersReducedMotion ? 0 : 0.35;
+          }
+          closeModal();
+        });
+      });
+
+      /* =========================================================================
+         11. MAIN RENDER LOOP (120 FPS CAPABLE)
+         ========================================================================= */
+      function renderFrame(nowMs) {
+        requestAnimationFrame(renderFrame);
+
+        if (lastRafTime === 0) lastRafTime = nowMs;
+        const dt = Math.min(0.05, Math.max(0.0001, (nowMs - lastRafTime) * 0.001));
+        lastRafTime = nowMs;
+
+        // Track display refresh rate smoothly
+        if (dt > 0.002 && dt < 0.04) {
+          frameIntervals.push(dt);
+          if (frameIntervals.length > 20) frameIntervals.shift();
+          const avgDt = frameIntervals.reduce((a, b) => a + b, 0) / frameIntervals.length;
+          detectedRefreshHz = Math.round(1 / avgDt);
+        }
+
+        // Exponential relaxation of speed back toward signed drift
+        const targetDrift = (prefersReducedMotion || driftPaused) ? 0 : (driftDir * BASE_DRIFT);
+        const rate = Math.abs(speed) > Math.abs(targetDrift) ? 1.6 : 0.8;
+        speed = targetDrift + (speed - targetDrift) * Math.exp(-rate * dt);
+
+        // Advance continuous position T
+        T += speed * dt;
+        // Keep T bounded cleanly while preserving exact fractional continuity
+        if (T >= N * 1000 || T < -N * 1000) {
+          T = mod(T, N);
+        }
+
+        const kFloor = Math.floor(T);
+        const f = T - kFloor;
+        const k0 = mod(kFloor, N);
+        const k1 = mod(k0 + 1, N);
+        const k2 = mod(k0 + 2, N);
+        const layerIndices = [k0, k1, k2];
+
+        const nowSec = nowMs * 0.001;
+
+        // Process incremental texture uploads & mipmap generation
+        tickGpuUploads();
+
+        // Update progressive texture streaming (1024 & 2048/4096)
+        const travelDir = speed < -0.001 ? -1 : (speed > 0.001 ? 1 : driftDir);
+        updateTextureStreaming(k0, travelDir, Math.abs(speed), nowSec);
+
+        // Bind textures & update uniforms for the 3 nested layers
+        gl.useProgram(program);
+        gl.uniform2f(uResolutionLoc, canvas.width, canvas.height);
+        gl.uniform1f(uFLoc, f);
+        gl.uniform1f(uTimeLoc, nowSec);
+        gl.uniform1f(uMotionEnabledLoc, prefersReducedMotion ? 0.0 : 1.0);
+
+        for (let slot = 0; slot < 3; slot++) {
+          const picIdx = layerIndices[slot];
+          const st = picStates[picIdx];
+          const picMeta = PICTURES[picIdx];
+
+          // Update 0.45s crossfade blend if a sharper tier recently arrived
+          if (st.blendAlpha > 0 && st.blendAlpha < 1) {
+            const elapsed = nowSec - st.blendStartTime;
+            st.blendAlpha = Math.min(1, elapsed / 0.45);
+            if (st.blendAlpha >= 1) {
+              st.lowTex = st.highTex;
+              st.lowSize = st.highSize;
+              st.blendAlpha = 0;
+            }
+          }
+
+          gl.activeTexture(gl.TEXTURE0 + slot);
+          gl.bindTexture(gl.TEXTURE_2D, st.lowTex || st.tex512 || fallbackTex);
+
+          gl.activeTexture(gl.TEXTURE3 + slot);
+          gl.bindTexture(gl.TEXTURE_2D, st.highTex || st.lowTex || st.tex512 || fallbackTex);
+
+          gl.uniform1f(uBlendLocs[slot], st.blendAlpha);
+          gl.uniform1f(uSizeLowLocs[slot], st.lowSize);
+          gl.uniform1f(uSizeHighLocs[slot], st.highSize);
+
+          if (picMeta.water) {
+            gl.uniform4f(
+              uWaterLocs[slot],
+              1.0,
+              picMeta.water.top,
+              picMeta.water.halfWidth,
+              picMeta.water.widen
+            );
+          } else {
+            gl.uniform4f(uWaterLocs[slot], 0.0, 0.0, 0.0, 0.0);
+          }
+        }
+
+        // Single-pass full-screen draw
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+        // Synchronize quiet HUD
+        updateUI(k0, f);
+      }
+
+      /* =========================================================================
+         12. INITIALIZE & REVEAL
+         ========================================================================= */
+      // Prime initial card thumbnail before loader fades out
+      nextThumbEl.src = getPictureUrl(5, 512);
+      nextThumbEl.alt = PICTURES[5].title;
+      displayedNextIdx = 5;
+
+      bootstrapInitialRing().then(() => {
+        // Render first frame before lifting loader
+        requestAnimationFrame((ts) => {
+          renderFrame(ts);
+          loaderEl.classList.add('is-hidden');
+          document.body.classList.add('is-ready');
+          setTimeout(() => {
+            if (loaderEl && loaderEl.parentNode) {
+              loaderEl.parentNode.removeChild(loaderEl);
+            }
+          }, 1100);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
